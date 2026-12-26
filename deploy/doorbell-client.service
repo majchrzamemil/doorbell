@@ -1,0 +1,16 @@
+[Unit]
+Description=Doorbell client
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/doorbell-client
+Environment=DOORBELL_URL=ws://<pi-ip>:3000/doorbell
+Environment=DOORBELL_SOUND=doorbell-223669.mp3
+ExecStart=%h/.local/bin/doorbell-client
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

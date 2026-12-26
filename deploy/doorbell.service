@@ -1,0 +1,21 @@
+[Unit]
+Description=Doorbell WebSocket server
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=emil
+Group=emil
+SupplementaryGroups=gpio
+Environment=RUST_LOG=doorbell=info,tower_http=info
+ExecStart=/usr/local/bin/doorbell
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

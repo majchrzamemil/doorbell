@@ -1,60 +1,72 @@
-use std::{thread, time::Duration};
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rusty_audio::Audio;
 use tokio_tungstenite::connect_async;
+use tokio_tungstenite::tungstenite::Message;
 
-const SERVER: &str = "ws://<pi-ip>:3000/doorbell";
+const DEFAULT_SERVER: &str = "ws://<pi-ip>:3000/doorbell";
+const DEFAULT_SOUND: &str = "./client/doorbell-223669.mp3";
 
 #[tokio::main]
 async fn main() {
-    spawn_client().await
+    let server = std::env::var("DOORBELL_URL").unwrap_or_else(|_| DEFAULT_SERVER.to_string());
+    let sound_path = std::env::var("DOORBELL_SOUND").unwrap_or_else(|_| DEFAULT_SOUND.to_string());
+    spawn_client(server, sound_path).await
 }
 
-async fn spawn_client() {
-    let mut reconnection_count: usize = 0;
-    while reconnection_count < 1000 {
-        println!("Connecting, reconnection_count :{reconnection_count}");
-        let mut ws_stream = match connect_async(SERVER).await {
+async fn spawn_client(server: String, sound_path: String) {
+    let mut reconnect_delay = Duration::from_secs(1);
+    let max_reconnect_delay = Duration::from_secs(30);
+
+    loop {
+        println!("Connecting to {server}");
+        let mut ws_stream = match connect_async(server.as_str()).await {
             Ok((stream, response)) => {
-                println!("Handshake for client  has been completed");
+                println!("Handshake for client has been completed");
                 println!("Server response was {response:?}");
-                reconnection_count = 0;
+                reconnect_delay = Duration::from_secs(1);
                 stream
             }
             Err(e) => {
-                println!("WebSocket handshake for client  failed with {e}!");
-                reconnection_count += 1;
-                thread::sleep(Duration::from_millis(1000));
+                println!("WebSocket handshake failed with {e}");
+                tokio::time::sleep(reconnect_delay).await;
+                reconnect_delay = (reconnect_delay * 2).min(max_reconnect_delay);
                 continue;
             }
         };
 
-        let resp = ws_stream.send(tokio_tungstenite::tungstenite::Message::Ping(vec![])).await;
-        println!("Resp for ping: {:?}", resp);
+        let resp = ws_stream.send(Message::Ping(vec![])).await;
+        println!("Resp for ping: {resp:?}");
 
         let mut audio = Audio::new();
-        audio.add("startup", "./client/doorbell-223669.mp3");
-        while let Some(Ok(msg)) = ws_stream.next().await {
+        audio.add("startup", sound_path.as_str());
+
+        while let Some(msg) = ws_stream.next().await {
             match msg {
-                tokio_tungstenite::tungstenite::Message::Binary(vec) => match &vec[..] {
+                Ok(Message::Binary(vec)) => match &vec[..] {
                     [0] => {
                         println!("Tosia!!!!");
                         audio.play("startup");
                         audio.wait();
                     }
-                    _ => {
-                        println!("error");
-                    }
+                    _ => println!("unexpected binary message: {vec:?}"),
                 },
-                tokio_tungstenite::tungstenite::Message::Close(_) => {
+                Ok(Message::Close(_)) => {
                     println!("closed connection");
+                    break;
                 }
-                tokio_tungstenite::tungstenite::Message::Ping(_) => {
-                    //don't panic just ignore
+                Ok(Message::Ping(_)) | Ok(Message::Pong(_)) => {}
+                Ok(other) => println!("ignoring message: {other:?}"),
+                Err(e) => {
+                    println!("WebSocket error: {e}");
+                    break;
                 }
-                _ => panic!("unexpected message"),
             }
         }
+
+        println!("Disconnected, reconnecting in {reconnect_delay:?}");
+        tokio::time::sleep(reconnect_delay).await;
+        reconnect_delay = (reconnect_delay * 2).min(max_reconnect_delay);
     }
 }

@@ -42,7 +42,18 @@ async fn spawn_client(server: String, sound_path: String) {
         let mut audio = Audio::new();
         audio.add("startup", sound_path.as_str());
 
-        while let Some(msg) = ws_stream.next().await {
+        loop {
+            let msg = match tokio::time::timeout(Duration::from_secs(5), ws_stream.next()).await {
+                Ok(Some(msg)) => msg,
+                Ok(None) => {
+                    println!("connection closed");
+                    break;
+                }
+                Err(_) => {
+                    println!("connection timed out");
+                    break;
+                }
+            };
             match msg {
                 Ok(Message::Binary(vec)) => match &vec[..] {
                     [0] => {

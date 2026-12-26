@@ -18,6 +18,11 @@ rustup target add aarch64-unknown-linux-musl
 make build-doorbell
 ```
 
+On NixOS (local build):
+```bash
+nix-shell --run 'cargo build --workspace'
+```
+
 Deploy the binary + systemd unit to the Pi (user `emil`, IP `<pi-ip>`):
 ```bash
 make deploy-doorbell

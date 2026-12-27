@@ -5,7 +5,7 @@ use rusty_audio::Audio;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
-const DEFAULT_SERVER: &str = "ws://<pi-ip>:3000/doorbell";
+const DEFAULT_SERVER: &str = "ws://doorbell.local:3000/doorbell";
 const DEFAULT_SOUND: &str = "./client/doorbell-223669.mp3";
 
 #[tokio::main]

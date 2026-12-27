@@ -1,4 +1,4 @@
-IP ?= <pi-ip>
+IP ?= doorbell
 PI_USER ?= emil
 PI_TARGET ?= aarch64-unknown-linux-musl
 

@@ -23,7 +23,7 @@ On NixOS (local build):
 nix-shell --run 'cargo build --workspace'
 ```
 
-Deploy the binary + systemd unit to the Pi (user `emil`, IP `<pi-ip>`):
+Deploy the binary + systemd unit to the Pi (SSH alias `doorbell`, user `emil`):
 ```bash
 make deploy-doorbell
 # overrides:
@@ -38,7 +38,10 @@ Connects to the server and plays a sound on a ring. Reconnects forever with
 capped exponential backoff.
 
 Environment variables:
-- `DOORBELL_URL` — WebSocket URL, default `ws://<pi-ip>:3000/doorbell`
+- `DOORBELL_URL` — WebSocket URL; put the real value in
+  `~/.config/doorbell-client.env` (not committed), e.g.
+  `DOORBELL_URL=ws://<pi-ip>:3000/doorbell`; code default is
+  `ws://doorbell.local:3000/doorbell`
 - `DOORBELL_SOUND` — MP3 path, default `./client/doorbell-223669.mp3`
 
 Build and install as a systemd user service on the Mint machine:
